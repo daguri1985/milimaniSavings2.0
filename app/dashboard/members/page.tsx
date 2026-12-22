@@ -1,11 +1,21 @@
 'use client';
 
 import { useState, useEffect, useTransition, useCallback } from 'react';
-import { Search, UserPlus, Users, CheckCircle2, Shield, RefreshCw } from 'lucide-react';
+import { Search, UserPlus, Users, CheckCircle2, Shield, RefreshCw, HandCoins } from 'lucide-react';
 import { getMembers, MemberWithStats } from '@/app/actions/members';
+import { getPayoutTotals } from '@/app/actions/payouts';
 import { formatCurrency } from '@/lib/utils';
 import AddMemberModal from '@/components/dashboard/AddMemberModal';
 import { supabase } from '@/lib/supabase';
+
+function ReceivedBadge({ amount }: { amount: number }) {
+  return (
+    <span className="mt-1 flex w-fit items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-extrabold text-red-600">
+      <HandCoins className="h-3.5 w-3.5" />
+      Received payment · {formatCurrency(amount)}
+    </span>
+  );
+}
 
 export default function MembersPage() {
   const [members, setMembers] = useState<MemberWithStats[]>([]);
@@ -13,6 +23,7 @@ export default function MembersPage() {
   const [isPending, startTransition] = useTransition();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [payouts, setPayouts] = useState<Record<string, number>>({});
 
   const fetchMembers = useCallback(() => {
     startTransition(async () => {
@@ -35,6 +46,9 @@ export default function MembersPage() {
 
       // 2. Fetch members roster
       const { members: memberList, isAdmin: serverAdminStatus } = await getMembers(search, userInfo);
+
+      // NEW: fetch how much each member has received
+      setPayouts(await getPayoutTotals());
 
       // 3. Fallback check against member table records or metadata
       const isMetadataAdmin = appRole === 'admin' || userRole === 'admin';
@@ -150,6 +164,7 @@ export default function MembersPage() {
                     <div>
                       <h3 className="text-sm font-bold text-slate-900">{member.full_name}</h3>
                       <p className="text-xs font-mono text-slate-500 mt-0.5">{member.phone_number}</p>
+                      {payouts[member.id] > 0 && <ReceivedBadge amount={payouts[member.id]} />}
                     </div>
                     <div className="flex items-center gap-1.5">
                       <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-700 capitalize">
@@ -208,6 +223,7 @@ export default function MembersPage() {
                       <tr key={member.id} className="hover:bg-slate-50/80 transition-colors">
                         <td className="p-3 font-semibold text-slate-900">
                           {member.full_name}
+                          {payouts[member.id] > 0 && <ReceivedBadge amount={payouts[member.id]} />}
                         </td>
                         <td className="p-3 font-mono text-slate-600">
                           {member.phone_number}

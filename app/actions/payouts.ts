@@ -12,7 +12,6 @@ interface PayoutInput {
 }
 
 export async function recordPayout(input: PayoutInput) {
-  // Admin check on the server, not only in the UI
   const user = await getCurrentUser()
   if (!user?.isAdmin) return { ok: false, error: 'Not authorized' }
 
@@ -43,5 +42,26 @@ export async function recordPayout(input: PayoutInput) {
   }
 
   revalidatePath('/dashboard')
+  revalidatePath('/dashboard/members')
   return { ok: true }
+}
+
+export async function getPayoutTotals() {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from('payouts')
+    .select('member_id, amount')
+    .not('received_at', 'is', null)
+
+  if (error) {
+    console.error('[Members] Payout totals error:', error.message)
+    return {} as Record<string, number>
+  }
+
+  const totals: Record<string, number> = {}
+  for (const p of data ?? []) {
+    totals[p.member_id] = (totals[p.member_id] ?? 0) + (Number(p.amount) || 0)
+  }
+  return totals
 }
