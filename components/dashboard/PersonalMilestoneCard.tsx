@@ -16,7 +16,7 @@ export default function PersonalMilestoneCard({
   userTotalSaved,
   seasonTarget = 2000,
   memberName = 'Member',
-  members = [],
+  //members = [],
 }: PersonalMilestoneCardProps) {
   const [isQuickPayOpen, setIsQuickPayOpen] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState(false);

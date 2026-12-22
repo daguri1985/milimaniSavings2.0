@@ -1,34 +1,36 @@
 // lib/auth.ts
-'use server';
-
-import { createClient } from '@/lib/supabase-server';
+import 'server-only'
+import { createClient } from '@/lib/supabase-server'
 
 export interface AuthUser {
-  id: string;
-  email: string;
-  role: string;
-  isAdmin: boolean;
+  id: string
+  email: string
+  role: string
+  isAdmin: boolean
 }
 
 export async function getCurrentUser(): Promise<AuthUser | null> {
-  const supabase = await createClient();
+  const supabase = await createClient()
 
-  const { data: { user }, error: userError } = await supabase.auth.getUser();
-  if (userError || !user) return null;
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser()
+  if (error || !user) return null
 
-  // Match the auth user to your members table via email or auth_id
   const { data: member } = await supabase
     .from('members')
-    .select('role')
-    .eq('phone_number', user.phone) // or .eq('auth_id', user.id) / .eq('email', user.email)
-    .single();
+    .select('role, status')
+    .eq('user_id', user.id)
+    .maybeSingle()
 
-  const role = member?.role?.toLowerCase() || 'member';
+  const isActive = !member?.status || member.status.toLowerCase() === 'active'
+  const role = isActive ? (member?.role?.toLowerCase() ?? 'member') : 'member'
 
   return {
     id: user.id,
-    email: user.email || '',
+    email: user.email ?? '',
     role,
     isAdmin: role === 'admin' || role === 'super_admin',
-  };
+  }
 }

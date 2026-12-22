@@ -15,8 +15,10 @@ import {
 } from '@/app/actions/dashboard';
 import { getCurrentUser } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
+import { createClient } from '@/lib/supabase-server'; // NEW
 
 import PersonalMilestoneCard from '@/components/dashboard/PersonalMilestoneCard';
+import RecordPayoutButton from '@/components/dashboard/RecordPayoutButton'; // NEW
 
 interface MemberRecord {
   id: string;
@@ -45,6 +47,7 @@ export default async function DashboardPage() {
 
   let isAdmin = false;
   let userTotalSaved = 0;
+  let userTotalReceived = 0; // NEW
 
   const userEmail = user?.email?.trim().toLowerCase();
 
@@ -84,11 +87,29 @@ export default async function DashboardPage() {
           return sum + (isNaN(val) ? 0 : val);
         }, 0);
       }
+
+      // NEW: payouts this member has actually received
+      const serverSupabase = await createClient();
+      const { data: userPayouts, error: payoutErr } = await serverSupabase
+        .from('payouts')
+        .select('amount')
+        .eq('member_id', currentMember.id)
+        .not('received_at', 'is', null);
+
+      if (payoutErr) {
+        console.error('[Dashboard] Payouts query error:', payoutErr.message);
+      }
+
+      userTotalReceived = (userPayouts ?? []).reduce(
+        (sum, p) => sum + (Number(p.amount) || 0),
+        0
+      );
     }
   }
 
   const userDeficit = Math.max(0, EXPECTED_AMOUNT_TO_DATE - userTotalSaved);
   const isUpToDate = userTotalSaved >= EXPECTED_AMOUNT_TO_DATE;
+  const mySavings = userTotalSaved - userTotalReceived; // NEW
 
   // Correct dynamic group target calculation: Active Members × 400 KES × 5 Months
   const activeMemberCount = stats.totalMembers || (members ? members.length : 0);
@@ -99,16 +120,19 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <DashboardHeader 
-        members={members} 
+      <DashboardHeader
+        members={members}
         isAdmin={isAdmin}
       />
-      
+
+      {/* NEW: admin-only payout button */}
+      {isAdmin && <RecordPayoutButton members={members} />}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        {/* 1. My Savings: Dynamic Green (Success) or Orange (Warning) */}
+        {/* 1. My Savings: total saved minus amount received */}
         <StatCard
           title="My Savings"
-          value={formatCurrency(userTotalSaved)}
+          value={formatCurrency(mySavings)} // CHANGED
           subtitle={
             userDeficit > 0
               ? `Deficit: ${formatCurrency(userDeficit)} (Aug–Dec)`
@@ -119,7 +143,7 @@ export default async function DashboardPage() {
           trend={isUpToDate ? 'On Track' : `Behind by ${formatCurrency(userDeficit)}`}
         />
 
-        {/* 2. Total Funds Saved: Soft Blue / Indigo (Info Theme) */}
+        {/* 2. Total Funds Saved */}
         <StatCard
           title="Total Funds Saved"
           value={formatCurrency(stats.totalSaved)}
@@ -129,7 +153,7 @@ export default async function DashboardPage() {
           trend={`${dynamicProgressPercentage}% Goal`}
         />
 
-        {/* 3. Active Members: Soft Purple (Community Theme) */}
+        {/* 3. Active Members */}
         <StatCard
           title="Active Members"
           value={`${activeMemberCount} Members`}
@@ -138,7 +162,7 @@ export default async function DashboardPage() {
           variant="purple"
         />
 
-        {/* 4. Season Duration: Clean Neutral Slate */}
+        {/* 4. Season Duration */}
         <StatCard
           title="Season Duration"
           value="22 Weeks"
@@ -147,7 +171,7 @@ export default async function DashboardPage() {
           variant="default"
         />
 
-        {/* 5. Personal Milestone Goal Card */}
+        {/* 5. Personal Milestone Goal Card (unchanged: still uses total paid in) */}
         <PersonalMilestoneCard
           userTotalSaved={userTotalSaved}
           seasonTarget={2000}

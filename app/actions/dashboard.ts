@@ -236,122 +236,100 @@ export async function recordPayment(formData: FormData) {
   }
 }
 
-interface ContributionProgressionRow {
+/// ---------------------------------------------------------------------------
+// Monthly progression for the savings chart.
+// Each month shows what was deposited in that month (by paid_at, Nairobi time)
+// against that month's target. Money above the target is reported as extra
+// and does not fill other months.
+// ---------------------------------------------------------------------------
+
+const SAVINGS_MONTHS = ['August', 'September', 'October', 'November', 'December'];
+const SAVINGS_YEAR = '2026';
+const MONTHLY_TARGET_PER_MEMBER = 400; // 4 weeks x KSh 100
+const DEFAULT_MEMBER_COUNT = 25;
+const SAVINGS_TIME_ZONE = 'Africa/Nairobi';
+
+interface PaidRow {
   amount_paid: number | string | null;
   status: string | null;
   paid_at: string | null;
   created_at: string | null;
-  week: {
-    month_name: string | null;
-  } | null;
-  weeks?: { month_name?: string | null } | { month_name?: string | null }[] | null;
+}
+
+// Supabase returns at most 1000 rows per request, so read the table in pages
+async function fetchAllContributionRows(table: string): Promise<PaidRow[]> {
+  const pageSize = 1000;
+  const all: PaidRow[] = [];
+
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase
+      .from(table)
+      .select('amount_paid, status, paid_at, created_at')
+      .order('created_at', { ascending: true })
+      .range(from, from + pageSize - 1);
+
+    if (error || !data) break;
+
+    all.push(...(data as PaidRow[]));
+    if (data.length < pageSize) break;
+  }
+
+  return all;
 }
 
 export async function getMonthlyProgression(): Promise<MonthData[]> {
   try {
-    const monthTargets: Record<string, number> = {
-      August: 5200,
-      September: 6000,
-      October: 6000,
-      November: 6000,
-      December: 6000,
-    };
+    let rows = await fetchAllContributionRows('contributions');
 
-    // 1. Query contributions table
-    const { data: initialContribs, error } = await supabase
-      .from('contributions')
-      .select(`
-        amount_paid,
-        status,
-        paid_at,
-        created_at,
-        weeks!week_id (
-          month_name
-        )
-      `);
-
-    let contributions = initialContribs;
-
-    // Fallback: Check savings_records if contributions table is empty or errored
-    if (error || !contributions || contributions.length === 0) {
-      const { data: savings } = await supabase
-        .from('savings_records')
-        .select(`
-          amount_paid,
-          status,
-          paid_at,
-          created_at,
-          weeks!week_id (
-            month_name
-          )
-        `);
-      contributions = savings || [];
+    // Fallback: check savings_records if the contributions table is empty
+    if (rows.length === 0) {
+      rows = await fetchAllContributionRows('savings_records');
     }
 
-    const monthlyTotals: Record<string, number> = {
-      August: 0,
-      September: 0,
-      October: 0,
-      November: 0,
-      December: 0,
-    };
+    // Number of members, so the target follows the real group size
+    const { count: memberCountFromDb } = await supabase
+      .from('members')
+      .select('id', { count: 'exact', head: true });
 
-    if (contributions && contributions.length > 0) {
-      const typedContributions = contributions as unknown as ContributionProgressionRow[];
+    const memberCount =
+      memberCountFromDb && memberCountFromDb > 0 ? memberCountFromDb : DEFAULT_MEMBER_COUNT;
+    const monthlyTarget = memberCount * MONTHLY_TARGET_PER_MEMBER;
 
-      typedContributions.forEach((item) => {
-        const status = (item.status || 'PAID').toUpperCase();
-        if (status !== 'PAID' && status !== 'VERIFIED') return;
+    const monthlyTotals: Record<string, number> = {};
+    SAVINGS_MONTHS.forEach((m) => {
+      monthlyTotals[m] = 0;
+    });
 
-        let monthName: string | null = null;
+    rows.forEach((item) => {
+      const status = (item.status || 'PAID').toUpperCase();
+      if (status !== 'PAID' && status !== 'VERIFIED') return;
 
-        // Extract month_name whether Supabase returns an object or an array
-        const weekObj = item.weeks || item.week;
-        let rawMonth: string | null = null;
+      const dateStr = item.paid_at || item.created_at;
+      if (!dateStr) return;
 
-        if (Array.isArray(weekObj) && weekObj.length > 0) {
-          rawMonth = weekObj[0]?.month_name || null;
-        } else if (weekObj && 'month_name' in weekObj) {
-          rawMonth = weekObj.month_name || null;
-        }
+      const date = new Date(dateStr);
+      if (isNaN(date.getTime())) return;
 
-        // 1. Try matching month from Joined weeks relation
-        if (rawMonth) {
-          const cleanMonth = rawMonth.trim().toLowerCase();
-          for (const key of Object.keys(monthlyTotals)) {
-            if (cleanMonth.includes(key.toLowerCase())) {
-              monthName = key;
-              break;
-            }
-          }
-        }
-
-        // 2. Fallback: Parse paid_at or created_at timestamp
-        if (!monthName && (item.paid_at || item.created_at)) {
-          const dateStr = item.paid_at || item.created_at;
-          if (dateStr) {
-            const date = new Date(dateStr);
-            if (!isNaN(date.getTime())) {
-              const parsedMonth = date.toLocaleString('en-US', { month: 'long' });
-              if (monthlyTotals[parsedMonth] !== undefined) {
-                monthName = parsedMonth;
-              }
-            }
-          }
-        }
-
-        if (monthName && monthlyTotals[monthName] !== undefined) {
-          monthlyTotals[monthName] += Number(item.amount_paid) || 0;
-        }
+      const month = date.toLocaleString('en-US', {
+        month: 'long',
+        timeZone: SAVINGS_TIME_ZONE,
       });
-    }
+      const year = date.toLocaleString('en-US', {
+        year: 'numeric',
+        timeZone: SAVINGS_TIME_ZONE,
+      });
 
-    return Object.keys(monthTargets).map((month) => {
-      const target = monthTargets[month];
+      if (year === SAVINGS_YEAR && monthlyTotals[month] !== undefined) {
+        monthlyTotals[month] += Number(item.amount_paid) || 0;
+      }
+    });
+
+    return SAVINGS_MONTHS.map((month) => {
       const collected = monthlyTotals[month] || 0;
+      const allocated = Math.min(collected, monthlyTarget);
 
       let status: 'Completed' | 'In Progress' | 'Pending' = 'Pending';
-      if (collected >= target) {
+      if (collected >= monthlyTarget) {
         status = 'Completed';
       } else if (collected > 0) {
         status = 'In Progress';
@@ -359,19 +337,20 @@ export async function getMonthlyProgression(): Promise<MonthData[]> {
 
       return {
         month,
-        target,
+        target: monthlyTarget,
         collected,
+        allocated,
         status,
       };
     });
   } catch (err) {
     console.error('Unexpected error fetching monthly progression:', err);
-    return [
-      { month: 'August', target: 5200, collected: 0, status: 'Pending' },
-      { month: 'September', target: 5200, collected: 0, status: 'Pending' },
-      { month: 'October', target: 5200, collected: 0, status: 'Pending' },
-      { month: 'November', target: 5200, collected: 0, status: 'Pending' },
-      { month: 'December', target: 7800, collected: 0, status: 'Pending' },
-    ];
+    return SAVINGS_MONTHS.map((month) => ({
+      month,
+      target: DEFAULT_MEMBER_COUNT * MONTHLY_TARGET_PER_MEMBER,
+      collected: 0,
+      allocated: 0,
+      status: 'Pending' as const,
+    }));
   }
 }
