@@ -20,7 +20,8 @@ import { createClient } from '@/lib/supabase-server'; // NEW
 import PersonalMilestoneCard from '@/components/dashboard/PersonalMilestoneCard';
 import RecordPayoutButton from '@/components/dashboard/RecordPayoutButton'; // NEW
 import RecentPayouts from '@/components/dashboard/RecentPayouts';
-import { getRecentPayouts } from '@/app/actions/payouts';
+import { getRecentPayouts, getMyLatestPayout } from '@/app/actions/payouts';
+import PayoutCongratsBanner from '@/components/dashboard/PayoutCongratsBanner';
 
 interface MemberRecord {
   id: string;
@@ -49,6 +50,7 @@ export default async function DashboardPage() {
 
   let isAdmin = false;
   const recentPayouts = await getRecentPayouts(5);
+  const myLatestPayout = await getMyLatestPayout();
   let userTotalSaved = 0;
   let userTotalReceived = 0; // NEW
 
@@ -123,6 +125,13 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      {myLatestPayout && (
+        <PayoutCongratsBanner
+          payoutId={myLatestPayout.id}
+          amount={myLatestPayout.amount}
+          receivedAt={myLatestPayout.receivedAt}
+        />
+      )}
       <DashboardHeader
         members={members}
         isAdmin={isAdmin}

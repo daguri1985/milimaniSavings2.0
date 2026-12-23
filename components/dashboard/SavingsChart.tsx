@@ -90,43 +90,43 @@ export default function SavingsChart({
           </p>
         </div>
         {rangeLabel && (
-          <span className="text-xs font-semibold px-2.5 py-1 bg-slate-100 text-slate-700 rounded-md">
+          <span className="text-xs font-semibold px-2.5 py-1 bg-slate-100 text-black rounded-md">
             {rangeLabel} goal
           </span>
         )}
       </div>
 
       {/* Summary */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-2 text-center">
-        <div className="bg-slate-50 rounded-lg p-2.5">
-          <p className="text-[10px] text-slate-500">Savings goal</p>
-          <p className="text-sm font-bold text-slate-900">
+      <div className=" grid grid-cols-2 sm:grid-cols-4 gap-3 mb-2 text-center">
+        <div className="bg-[#588157] rounded-lg p-2.5">
+          <p className="text-[10px] text-white">Savings goal</p>
+          <p className="text-sm font-bold text-white">
             KSh {fmt(totalTarget)}
           </p>
-          <p className="text-[10px] text-slate-500">for all months</p>
+          <p className="text-[10px] text-white">for all months</p>
         </div>
-        <div className="bg-slate-50 rounded-lg p-2.5">
-          <p className="text-[10px] text-slate-500">Total saved</p>
-          <p className="text-sm font-bold text-slate-900">
+        <div className="bg-[#E2725B] rounded-lg p-2.5">
+          <p className="text-[10px] text-white">Total saved</p>
+          <p className="text-sm font-bold text-white">
             KSh {fmt(totalCollected)}
           </p>
-          <p className="text-[10px] text-slate-500">
+          <p className="text-[10px] text-white">
             {savedPct}% of the goal
           </p>
         </div>
-        <div className="bg-slate-50 rounded-lg p-2.5">
-          <p className="text-[10px] text-slate-500">Months completed</p>
-          <p className="text-sm font-bold text-slate-900">
+        <div className="bg-[#F7F1E8] rounded-lg p-2.5">
+          <p className="text-[10px] text-black">Months completed</p>
+          <p className="text-sm font-bold text-black">
             {monthsComplete} of {data.length}
           </p>
-          <p className="text-[10px] text-slate-500">monthly goal reached</p>
+          <p className="text-[10px] text-black">monthly goal reached</p>
         </div>
-        <div className="bg-emerald-50 rounded-lg p-2.5">
-          <p className="text-[10px] text-emerald-700">Paid ahead</p>
-          <p className="text-sm font-bold text-emerald-700">
+        <div className="bg-[#588157] rounded-lg p-2.5">
+          <p className="text-[10px] text-white">Paid ahead</p>
+          <p className="text-sm font-bold text-white">
             KSh {fmt(paidAhead)}
           </p>
-          <p className="text-[10px] text-emerald-700">more than a month&apos;s goal</p>
+          <p className="text-[10px] text-white">more than a month&apos;s goal</p>
         </div>
       </div>
       <p className="text-[10px] text-slate-400 text-center mb-6">

@@ -116,3 +116,41 @@ export async function getAllPayouts() {
     }
   })
 }
+export async function getMyLatestPayout() {
+  const user = await getCurrentUser()
+  if (!user) return null
+
+  const supabase = await createClient()
+
+  // Find this user's member row
+  const { data: member } = await supabase
+    .from('members')
+    .select('id')
+    .eq('user_id', user.id)
+    .maybeSingle()
+
+  if (!member) return null
+
+  // Their most recent payout that has actually been received
+  const { data: payout, error } = await supabase
+    .from('payouts')
+    .select('id, amount, received_at')
+    .eq('member_id', member.id)
+    .not('received_at', 'is', null)
+    .order('received_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (error) {
+    console.error('[Dashboard] Latest payout error:', error.message)
+    return null
+  }
+
+  if (!payout) return null
+
+  return {
+    id: payout.id as string,
+    amount: Number(payout.amount) || 0,
+    receivedAt: payout.received_at as string,
+  }
+}
