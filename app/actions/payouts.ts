@@ -65,3 +65,54 @@ export async function getPayoutTotals() {
   }
   return totals
 }
+export async function getRecentPayouts(limit = 10) {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from('payouts')
+    .select('id, amount, mpesa_code, received_at, members(full_name)')
+    .not('received_at', 'is', null)
+    .order('received_at', { ascending: false })
+    .limit(limit)
+
+  if (error) {
+    console.error('[Dashboard] Recent payouts error:', error.message)
+    return []
+  }
+
+  return (data ?? []).map((p) => {
+    const member = Array.isArray(p.members) ? p.members[0] : p.members
+    return {
+      id: p.id as string,
+      memberName: (member?.full_name as string) ?? 'Unknown member',
+      amount: Number(p.amount) || 0,
+      mpesaCode: (p.mpesa_code as string) ?? '',
+      receivedAt: p.received_at as string,
+    }
+  })
+}
+export async function getAllPayouts() {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from('payouts')
+    .select('id, amount, mpesa_code, received_at, members(full_name)')
+    .not('received_at', 'is', null)
+    .order('received_at', { ascending: false })
+
+  if (error) {
+    console.error('[Payouts] All payouts error:', error.message)
+    return []
+  }
+
+  return (data ?? []).map((p) => {
+    const member = Array.isArray(p.members) ? p.members[0] : p.members
+    return {
+      id: p.id as string,
+      memberName: (member?.full_name as string) ?? 'Unknown member',
+      amount: Number(p.amount) || 0,
+      mpesaCode: (p.mpesa_code as string) ?? '',
+      receivedAt: p.received_at as string,
+    }
+  })
+}

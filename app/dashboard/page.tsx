@@ -19,6 +19,8 @@ import { createClient } from '@/lib/supabase-server'; // NEW
 
 import PersonalMilestoneCard from '@/components/dashboard/PersonalMilestoneCard';
 import RecordPayoutButton from '@/components/dashboard/RecordPayoutButton'; // NEW
+import RecentPayouts from '@/components/dashboard/RecentPayouts';
+import { getRecentPayouts } from '@/app/actions/payouts';
 
 interface MemberRecord {
   id: string;
@@ -46,6 +48,7 @@ export default async function DashboardPage() {
   ]);
 
   let isAdmin = false;
+  const recentPayouts = await getRecentPayouts(5);
   let userTotalSaved = 0;
   let userTotalReceived = 0; // NEW
 
@@ -179,12 +182,13 @@ export default async function DashboardPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="lg:col-span-2">
           <SavingsChart data={monthlyProgression} />
         </div>
-        <div>
+        <div className="flex flex-col gap-6">
           <RecentActivity transactions={recentTransactions} />
+          <RecentPayouts payouts={recentPayouts} />
         </div>
       </div>
     </div>
