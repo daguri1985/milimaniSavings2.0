@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Users, CreditCard, TrendingUp, X, User } from 'lucide-react';
+import { LayoutDashboard, Users, CreditCard, TrendingUp, X, User, Receipt } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import LogoutButton from '@/components/LogoutButton';
 import { useUser } from '@/context/UserContext';
@@ -18,6 +18,7 @@ const navItems = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Members', href: '/dashboard/members', icon: Users },
   { name: 'M-Pesa Payments', href: '/dashboard/payments', icon: CreditCard },
+  { name: 'M-Pesa Payouts', href: '/dashboard/payouts', icon: Receipt },
   { name: 'Audit & Reports', href: '/dashboard/reports', icon: TrendingUp },
 ];
 
