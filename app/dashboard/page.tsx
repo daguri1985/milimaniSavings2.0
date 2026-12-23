@@ -22,6 +22,8 @@ import RecordPayoutButton from '@/components/dashboard/RecordPayoutButton'; // N
 import RecentPayouts from '@/components/dashboard/RecentPayouts';
 import { getRecentPayouts, getMyLatestPayout } from '@/app/actions/payouts';
 import PayoutCongratsBanner from '@/components/dashboard/PayoutCongratsBanner';
+import ReminderBanner from '@/components/dashboard/ReminderBanner';
+import { getReminder } from '@/lib/reminders';
 
 interface MemberRecord {
   id: string;
@@ -115,6 +117,18 @@ export default async function DashboardPage() {
   const userDeficit = Math.max(0, EXPECTED_AMOUNT_TO_DATE - userTotalSaved);
   const isUpToDate = userTotalSaved >= EXPECTED_AMOUNT_TO_DATE;
   const mySavings = userTotalSaved - userTotalReceived; // NEW
+  const myName =
+  (members as { email?: string | null; full_name?: string | null }[] | undefined)?.find(
+    (m) => m.email?.trim().toLowerCase() === userEmail
+  )?.full_name ?? 'Member';
+
+const reminder = userEmail
+  ? getReminder({
+      memberName: myName,
+      totalSaved: userTotalSaved,
+      hasReceivedPayout: userTotalReceived > 0,
+    })
+  : null;
 
   // Correct dynamic group target calculation: Active Members × 400 KES × 5 Months
   const activeMemberCount = stats.totalMembers || (members ? members.length : 0);
@@ -130,6 +144,14 @@ export default async function DashboardPage() {
           payoutId={myLatestPayout.id}
           amount={myLatestPayout.amount}
           receivedAt={myLatestPayout.receivedAt}
+        />
+      )}
+            {reminder && (
+        <ReminderBanner
+          id={reminder.id}
+          tone={reminder.tone}
+          title={reminder.title}
+          message={reminder.message}
         />
       )}
       <DashboardHeader
